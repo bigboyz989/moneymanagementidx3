@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Money Mgmt">
+<title>Money Management</title>
+<style>
+  :root{
+    --bg:#0d1117;
+    --panel:#161b22;
+    --panel2:#1c2330;
+    --border:#2a3241;
+    --text:#e6edf3;
+    --text2:#8b95a5;
+    --accent:#3fb68e;
+    --danger:#e5534b;
+    --amber:#d29922;
+    --mono:'SF Mono','JetBrains Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    padding-bottom:60px;
+  }
+  header{
+    padding:18px 16px 14px;
+    border-bottom:1px solid var(--border);
+    position:sticky;top:0;background:var(--bg);z-index:10;
+  }
+  h1{font-size:15px;font-weight:600;margin:0 0 2px;letter-spacing:0.3px;}
+  .sub{font-size:12px;color:var(--text2);}
+  .capital-panel{
+    display:grid;grid-template-columns:1fr 1fr;gap:8px;
+    padding:14px 16px;background:var(--panel);
+  }
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.4px;}
+  .field input{
+    background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:9px 10px;font-family:var(--mono);font-size:15px;
+    width:100%;
+  }
+  .field input:focus{outline:none;border-color:var(--accent);}
+  .risk-summary{
+    grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;
+    padding-top:6px;border-top:1px solid var(--border);margin-top:2px;
+  }
+  .risk-summary .label{font-size:12px;color:var(--text2);}
+  .risk-summary .value{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--amber);}
+  #cards{padding:12px 12px 4px;display:flex;flex-direction:column;gap:10px;}
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:12px 14px;
+  }
+  .card-top{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+  .card-top input.name{
+    flex:1;background:transparent;border:none;color:var(--text);
+    font-size:15px;font-weight:600;padding:4px 0;border-bottom:1px solid var(--border);
+  }
+  .card-top input.name:focus{outline:none;border-color:var(--accent);}
+  .del{
+    background:none;border:none;color:var(--text2);font-size:18px;
+    width:28px;height:28px;line-height:1;cursor:pointer;
+  }
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;}
+  .grid3 .field label{font-size:10px;}
+  .grid3 input{padding:7px 8px;font-size:13px;}
+  .results{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;
+    background:var(--panel2);border-radius:8px;padding:10px 12px;font-size:12.5px;
+  }
+  .results .r{display:flex;justify-content:space-between;}
+  .results .r .k{color:var(--text2);}
+  .results .r .v{font-family:var(--mono);font-weight:600;}
+  .badge{
+    display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:600;
+  }
+  .badge.ok{background:rgba(63,182,142,0.15);color:var(--accent);}
+  .badge.low{background:rgba(229,83,75,0.15);color:var(--danger);}
+  .pt-row{grid-column:1/-1;display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:4px;padding-top:6px;}
+  .pt-row .k{color:var(--text2);}
+  .pt-row .v{font-family:var(--mono);}
+  #addBtn{
+    margin:4px 12px 16px;padding:12px;width:calc(100% - 24px);
+    background:var(--panel);border:1px dashed var(--border);color:var(--text2);
+    border-radius:12px;font-size:14px;font-weight:500;
+  }
+  .neg{color:var(--danger)!important;}
+  .pos{color:var(--accent)!important;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Money management</h1>
+  <div class="sub">Kalkulator posisi trading &middot; lot = 100 lembar</div>
+</header>
+
+<div class="capital-panel">
+  <div class="field">
+    <label>Modal (Rp)</label>
+    <input type="text" inputmode="numeric" id="modal" value="500000000">
+  </div>
+  <div class="field">
+    <label>Risk / trade (%)</label>
+    <input type="text" inputmode="decimal" id="riskPct" placeholder="0,5" value="">
+  </div>
+  <div class="risk-summary">
+    <span class="label">Risk per trade (Rp)</span>
+    <span class="value" id="riskRp">Rp 0</span>
+  </div>
+</div>
+
+<div id="cards"></div>
+<button id="addBtn">+ Tambah saham</button>
+
+<script>
+const cardsEl = document.getElementById('cards');
+const modalEl = document.getElementById('modal');
+const riskPctEl = document.getElementById('riskPct');
+const riskRpEl = document.getElementById('riskRp');
+
+function fmtRp(n){
+  if(!isFinite(n)) return 'Rp 0';
+  return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+}
+function parseNum(v){
+  // format Indonesia: titik = pemisah ribuan, koma = desimal
+  let s = String(v).trim().replace(/\./g, '').replace(',', '.');
+  s = s.replace(/[^0-9.\-]/g, '');
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+
+let seq = 0;
+function addCard(name){
+  seq++;
+  const id = 'c' + seq;
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.id = id;
+  card.innerHTML = `
+    <div class="card-top">
+      <input class="name" value="${name || ''}" placeholder="Nama saham">
+      <button class="del" aria-label="Hapus">&times;</button>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>Entry</label><input class="entry" inputmode="numeric" type="text"></div>
+      <div class="field"><label>Stop loss</label><input class="sl" inputmode="numeric" type="text"></div>
+      <div class="field"><label>Target profit</label><input class="tp" inputmode="numeric" type="text"></div>
+    </div>
+    <div class="results">
+      <div class="r"><span class="k">Risk/share</span><span class="v out-risk">-</span></div>
+      <div class="r"><span class="k">Reward/share</span><span class="v out-reward">-</span></div>
+      <div class="r"><span class="k">R:R ratio</span><span class="v out-rr">-</span></div>
+      <div class="r"><span class="k">Validasi</span><span class="v out-valid">-</span></div>
+      <div class="r"><span class="k">Entry lot</span><span class="v out-lot">-</span></div>
+      <div class="r"><span class="k">Value</span><span class="v out-value">-</span></div>
+      <div class="pt-row"><span class="k">Profit taking 50 / 30 / 20</span><span class="v out-pt">-</span></div>
+    </div>
+  `;
+  cardsEl.appendChild(card);
+  card.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalcAll));
+  card.querySelector('.del').addEventListener('click', () => { card.remove(); recalcAll(); });
+}
+
+function recalcAll(){
+  const modal = parseNum(modalEl.value);
+  const riskPct = parseNum(riskPctEl.value);
+  const riskRp = modal * (riskPct / 100);
+  riskRpEl.textContent = fmtRp(riskRp);
+
+  document.querySelectorAll('.card').forEach(card => {
+    const entry = parseNum(card.querySelector('.entry').value);
+    const sl = parseNum(card.querySelector('.sl').value);
+    const tp = parseNum(card.querySelector('.tp').value);
+
+    const rSh = entry - sl;
+    const rwSh = tp - entry;
+    const rr = rSh > 0 ? rwSh / rSh : 0;
+    const valid = rr >= 1.5;
+
+    const outRisk = card.querySelector('.out-risk');
+    const outReward = card.querySelector('.out-reward');
+    const outRR = card.querySelector('.out-rr');
+    const outValid = card.querySelector('.out-valid');
+    const outLot = card.querySelector('.out-lot');
+    const outValue = card.querySelector('.out-value');
+    const outPt = card.querySelector('.out-pt');
+
+    if(entry <= 0 || sl <= 0 || rSh <= 0){
+      outRisk.textContent = '-'; outReward.textContent = '-'; outRR.textContent = '-';
+      outValid.innerHTML = '-'; outLot.textContent = '-'; outValue.textContent = '-'; outPt.textContent = '-';
+      return;
+    }
+
+    outRisk.textContent = fmtRp(rSh);
+    outReward.textContent = fmtRp(rwSh);
+    outRR.textContent = rr.toFixed(2).replace('.', ',');
+    outRR.className = 'v out-rr ' + (valid ? 'pos' : 'neg');
+    outValid.innerHTML = valid ? '<span class="badge ok">OK</span>' : '<span class="badge low">LOW R</span>';
+
+    const lot = Math.floor(riskRp / rSh / 100);
+    const value = lot * 100 * entry;
+    outLot.textContent = lot.toLocaleString('id-ID') + ' lot';
+    outValue.textContent = fmtRp(value);
+
+    const pt1 = Math.round(lot * 0.5);
+    const pt2 = Math.round(lot * 0.3);
+    const pt3 = lot - pt1 - pt2;
+    outPt.textContent = `${pt1} / ${pt2} / ${pt3}`;
+  });
+}
+
+modalEl.addEventListener('input', recalcAll);
+riskPctEl.addEventListener('input', recalcAll);
+document.getElementById('addBtn').addEventListener('click', () => addCard());
+
+addCard();
+recalcAll();
+</script>
+</body>
+</html>
